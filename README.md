@@ -1,22 +1,19 @@
-# Mac Expert: The Rush
+# Mac Expert: The Lunch Rush
 
-Separate static training draft for `training.ronismacbar.com`. No RMB Suite import, build, or deployment. GitHub Pages serves the root of `main`.
+Separate static training game draft at `training.ronismacbar.com`. GitHub Pages serves the root of `main`. No RMB Suite code or deployment.
 
-## Playable scope
+## Game
 
-Making a Mac Bowl has a guided first guest, then a timed independent order. Move through the first-person Tallahassee design with keyboard or touch, use station markers/rail, assemble a visible bowl, correct errors, and replay the shift. The 5-topping cheddar/brisket ticket is a simulated training scenario. Other chapters are planned, not playable. This is not LMS completion or a food safety certification.
+A colorful three-quarter-view restaurant shift with arriving guests, an order queue, counter, illustrated prep line and conveyor oven. Tap a station to move the employee, then choose an action. A guided first guest teaches the path; the second is timed. The bowl visibly fills, errors get immediate corrective feedback, and the shift scores both orders. Keyboard-accessible HTML buttons mirror each station. The five-topping cheddar/brisket ticket is a simulated training scenario, not a recorded customer order.
 
-## Sources and provenance
+The station arrangement and equipment identities are informed by the furnished Tallahassee SketchUp design and its equipment catalog. The drawn scene is game art, not a verified as-built depiction or placement survey. It is intentionally illustrated instead of rendering a first-person gray corridor.
 
-- `source/making-a-mac-bowl.srt` is the supplied caption excerpt, covering only 00:00 to 02:00. No post-oven handling is taught. The lesson supplies the scoop, ladle, mixing, meat, topping, cheese, shaker, and oven entrance rules.
-- Source project: `clairefairchild/rmb-model-viewer`, `public/projects.json`, slug `ronis-renovation-001-sketchup`, SHA-256 `294d57381532eb8e33a80f82a51ed7e2869a3022b02a859150d15f6e8d484104`. `ronis-design.glb` is a copy of its 15.3 MB furnished SketchUp GLB. The GLB also contains the separated reference shell. At runtime, roots on the reference side (bounding center z > 3 m) are excluded. The unrelated Roll-Em-Up project is not used.
-- `public/equipment.json` of the model project was reviewed for equipment identities. The design GLB contains modeled equipment, including conveyor oven and prep areas, but its equipment placement and materials are design references, not verified as-built. Specific station interaction anchors are authored overlays grounded near the modeled line, not claims about exact installed positions. The design oven is named Anvil Pizza Conveyor Oven, which does not establish the installed oven model.
-- Three.js 0.170.0, `GLTFLoader.js`, and `BufferGeometryUtils.js` are MIT-licensed. See `THREE-LICENSE.txt`.
+## Source scope
 
-## Run locally
+- `source/making-a-mac-bowl.srt` is the supplied caption excerpt through 02:00. The game covers scoop, ladle, mixing, meat, topping, cheese, shaker and oven entrance rules. It teaches no post-oven handling.
+- Design source: `clairefairchild/rmb-model-viewer`, `public/projects.json`, `ronis-renovation-001-sketchup`, SHA-256 `294d57381532eb8e33a80f82a51ed7e2869a3022b02a859150d15f6e8d484104`. `ronis-design.glb` remains in the repository as a reference asset but is not downloaded at runtime. The design itself is explicitly not verified as-built.
+- Equipment catalog: `public/equipment.json` in the same source repository. It includes prep tables and the Anvil Pizza Conveyor Oven design reference; installed equipment identity is not established.
 
-`python3 -m http.server 8080` and open `http://localhost:8080/`. No install or build.
+## Local and rollback
 
-## Deploy and rollback
-
-GitHub Pages publishes root of `main`, custom domain `training.ronismacbar.com`. Before push, follow website trivia embargo preflight. Revert the deployment commit to roll back. Confirm Pages and the live URL after any push.
+Run `python3 -m http.server 8080` in the repository. No build or dependencies. The previous Three.js files remain temporarily for rollback but are unused. Revert the deployment commit to restore the previous draft. Before pushing, follow the Website trivia deployment preflight and authorization gates, then verify GitHub Pages and the custom domain in a browser.
