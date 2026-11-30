@@ -3,12 +3,12 @@ import * as THREE from './three.module.js';
 // Training facts are mapped to the Mac Expert "Making a Mac Bowl" subtitles.
 // The five-topping ticket is a practice scenario to exercise the video's >4 rule.
 const chapters = [
-  ['One of Us','Team introduction and expectations'],
-  ["Don't Be Dirty",'Cleaning and food safety'],
-  ['The Product','Ingredients and preparation'],
-  ['The Menu','Making a Mac Bowl is playable'],
-  ['Order Taking','Guest journey and POS'],
-  ['MacCares','Team and community care']
+  ['One of Us','Why You Made The Right Choice'],
+  ["Don't Be Dirty",'Washing Your Hands'],
+  ['The Product','Cheese and Our Macaroni'],
+  ['The Menu','Making a Mac Bowl'],
+  ['Order Taking','Leading Their Journey'],
+  ['MacCares','What is MacCares?']
 ];
 const steps = [
   {title:'Read the ticket',prompt:'Look at the training order before you start. Click the order screen.',station:'ticket',tip:'Confirm cheddar, brisket, and five toppings.'},
@@ -93,7 +93,7 @@ function interact(name){if(mode!=='practice'||transitioning)return;const s=steps
 function start(which){clearInterval(demoTimer);mode=which;step=0;mistakes=0;resetBowl();$('intro').hidden=true;$('result').hidden=true;$('play').hidden=false;renderStep();if(which==='demo'){let captured=0;demoTimer=setInterval(()=>{if(mode!=='demo')return;const s=steps[step];if(s.effect)updateBowl(s.effect);step++;if(step>=steps.length){clearInterval(demoTimer);mode='ready';$('mode-pill').textContent='Demo complete';$('play').hidden=true;$('intro').hidden=false;$('intro').querySelector('h2').textContent='Now it’s your turn.';$('intro').querySelector('p').textContent='Build the training ticket and get feedback on each decision.';resetBowl();return}renderStep();captured++},1450)}}
 function finish(){mode='complete';$('play').hidden=true;$('result').hidden=false;$('mode-pill').textContent='Bowl complete';const score=Math.max(0,Math.round((steps.length-mistakes)/steps.length*100));$('result-summary').textContent=`${score}% first-try accuracy across ${steps.length} actions.`;$('result-details').textContent=mistakes?`${mistakes} correction${mistakes===1?'':'s'} made. Review the lesson for the exact technique, then try again.`:'Every choice matched the lesson. Repeat the practice to reinforce the sequence.'}
 $('demo-btn').onclick=()=>start('demo');$('practice-btn').onclick=()=>start('practice');$('replay-btn').onclick=()=>start('practice');$('restart-btn').onclick=()=>start('practice');$('hint-btn').onclick=()=>{if(mode==='practice'){const s=steps[step];setFeedback(s.tip||s.why||'Follow the order screen.','good');if(s.station)lookAtStation(s.station)}};
-const list=$('chapter-list');chapters.forEach(([name,description],i)=>{const li=document.createElement('li');if(i===3)li.className='playable';const strong=document.createElement('strong');strong.textContent=`${String(i+1).padStart(2,'0')}  ${name}`;const sub=document.createElement('span');sub.textContent=i===3?'Making a Mac Bowl playable · other lessons planned':`${description} · planned`;li.append(strong,sub);list.append(li)});
+const list=$('chapter-list');chapters.forEach(([name,description],i)=>{const li=document.createElement('li');if(i===3)li.className='playable';const strong=document.createElement('strong');strong.textContent=`${String(i+1).padStart(2,'0')}  ${name}`;const sub=document.createElement('span');sub.textContent=i===3?'Making a Mac Bowl playable · Making A Grilled Cheese planned':`${description} · planned`;li.append(strong,sub);list.append(li)});
 $('chapters-toggle').onclick=()=>{const hidden=$('chapters').hidden;$('chapters').hidden=!hidden;$('chapters-toggle').setAttribute('aria-expanded',String(hidden));if(hidden)$('chapters').scrollIntoView({behavior:'smooth',block:'start'})};
 renderer.domElement.addEventListener('pointerdown',e=>{mouseDown={x:e.clientX,y:e.clientY,time:performance.now(),name:stationFromPointer(e)};renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointermove',e=>{if(mouseDown&&e.buttons){const dx=e.movementX||0,dy=e.movementY||0;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.004,-.7,.35)}else hovered=stationFromPointer(e);renderer.domElement.style.cursor=hovered?'pointer':'grab'});
