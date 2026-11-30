@@ -1,106 +1,72 @@
 import * as THREE from './three.module.js';
-
-// Training facts are mapped to the Mac Expert "Making a Mac Bowl" subtitles.
-// The five-topping ticket is a practice scenario to exercise the video's >4 rule.
-const chapters = [
-  ['One of Us','Why You Made The Right Choice'],
-  ["Don't Be Dirty",'Washing Your Hands'],
-  ['The Product','Cheese and Our Macaroni'],
-  ['The Menu','Making a Mac Bowl'],
-  ['Order Taking','Leading Their Journey'],
-  ['MacCares','What is MacCares?']
+import { GLTFLoader } from './GLTFLoader.js';
+const $=id=>document.getElementById(id);
+const sites={screen:{label:'Order screen',p:[11.2,1.52,-7.72],stand:[10.65,1.65,-7.0]},noodles:{label:'Noodles',p:[8.35,1.07,-8.3],stand:[8.35,1.65,-7.42]},cheese:{label:'Cheese',p:[9.08,1.07,-8.36],stand:[9.1,1.65,-7.42]},well:{label:'Clean well',p:[8.05,1.05,-9.49],stand:[8.1,1.65,-8.48]},bowl:{label:'Bowl',p:[9.7,1.13,-8.34],stand:[9.7,1.65,-7.45]},meat:{label:'Meat',p:[10.47,1.07,-8.82],stand:[10.45,1.65,-7.62]},toppings:{label:'Toppings',p:[11.34,1.12,-9.03],stand:[11.37,1.65,-8.08]},oven:{label:'Oven',p:[14.7,1.24,-6.72],stand:[15.6,1.65,-6.72]}};
+const orders=[{cheese:'Cheddar',meat:'Brisket',toppings:5,shaker:true,line:'Cheddar and brisket, please.'},{cheese:'Cheddar',meat:'Brisket',toppings:5,shaker:true,line:'Another Mac Bowl for the rush!'}];
+// One contiguous loop per ticket. The source captions end at the oven entrance.
+const flow=[
+ {at:'screen',title:'Read the ticket',hint:'Check the cheese, meat, and topping count.',actions:[['Read order','read',true]]},
+ {at:'noodles',title:'Start the bowl',hint:'A heaping scoop needs a small leveling shake.',actions:[['Scoop noodles','scoopN',true],['Use a flat scoop','flatN',false]]},
+ {at:'noodles',title:'Ready the scoop',hint:'Shake the heaping scoop until level.',actions:[['Give it a shake','levelN',true],['Skip the shake','skipN',false]]},
+ {at:'bowl',title:'Fill the bowl',hint:'Pour the leveled noodles into the bowl.',actions:[['Pour noodles','pourN',true]]},
+ {at:'cheese',title:'Choose the cheese',hint:'The ticket calls for cheddar.',actions:[['Ladle cheddar','cheddar',true],['Ladle another cheese','otherCheese',false]]},
+ {at:'cheese',title:'Level the ladle',hint:'Let it drip, then shake a little until flat.',actions:[['Let drip + shake','levelC',true],['Pour overflowing','skipC',false]]},
+ {at:'bowl',title:'Add the cheese',hint:'Tip the ladle back for every bit.',actions:[['Pour + tip back','pourC',true],['Stop at first pour','shortC',false]]},
+ {at:'well',title:'Get ready to mix',hint:'Take the spatula from the cleaning well.',actions:[['Take clean spatula','spatula',true]]},
+ {at:'bowl',title:'Coat the noodles',hint:'Push three times, pull once, and rotate. Keep folding until coated.',actions:[['Push','push',true],['Pull','pull',true],['Rotate bowl','rotate',true]]},
+ {at:'meat',title:'Portion the meat',hint:'Meat gets a full leveled scoop, even with five toppings.',actions:[['Full scoop + level','fullMeat',true],['Half scoop','halfMeat',false]]},
+ {at:'bowl',title:'Place the meat',hint:'Spread it across the top, not in one pile.',actions:[['Spread brisket','spreadMeat',true],['Pile in center','pileMeat',false]]},
+ {at:'toppings',title:'Portion toppings',hint:'More than four toppings means half portions of each.',actions:[['Half portions','halfTop',true],['Full portions','fullTop',false]]},
+ {at:'bowl',title:'Cover the bowl',hint:'Start at the edges, then fill the center.',actions:[['Edges first','edges',true],['Center only','center',false]]},
+ {at:'cheese',title:'Top with cheese',hint:'The top cheese matches the base choice.',actions:[['Top with cheddar','topCheddar',true],['Use another cheese','topOther',false]]},
+ {at:'toppings',title:'Finish the top',hint:'Shaker toppings go after the cheese layer.',actions:[['Add shaker','shaker',true]]},
+ {at:'oven',title:'Into the oven',hint:'Set the bowl no more than halfway into the entrance.',actions:[['Halfway in','halfOven',true],['Push all the way in','deepOven',false]]}
 ];
-const steps = [
-  {title:'Read the ticket',prompt:'Look at the training order before you start. Click the order screen.',station:'ticket',tip:'Confirm cheddar, brisket, and five toppings.'},
-  {title:'Scoop noodles',prompt:'Click the noodle bin for a heaping scoop.',station:'noodles',tip:'The lesson begins with a heaping noodle scoop.'},
-  {title:'Level the noodles',prompt:'What do you do before pouring the noodles?',choices:['Shake until flat','Leave the scoop heaped'],answer:0,why:'A little shake levels the heaping scoop before it goes in the bowl.'},
-  {title:'Fill the bowl',prompt:'Click the bowl to pour in the noodles.',station:'bowl',tip:'Noodles go into the bowl first.',effect:'noodles'},
-  {title:'Scoop cheddar',prompt:'The ticket says cheddar. Click the cheddar pot.',station:'cheese',tip:'Use the cheese selected on the ticket.'},
-  {title:'Level the ladle',prompt:'How should the cheese ladle be readied?',choices:['Let it drip, then shake until flat','Pour immediately while overflowing'],answer:0,why:'The lesson says to let it drip and shake it a little until flat.'},
-  {title:'Empty the ladle',prompt:'How do you finish pouring the cheese?',choices:['Tip the ladle back for every bit','Stop when the first pour slows'],answer:0,why:'Tip the ladle back. Getting every bit out can take a couple extra seconds.',effect:'cheese'},
-  {title:'Get a clean spatula',prompt:'Click the spatula in the cleaning well.',station:'well',tip:'The spatula comes from the cleaning well.'},
-  {title:'Mix the cheese',prompt:'Which motion helps you learn the fold?',choices:['Three pushes, one pullback, rotate bowl','One fast circle around the rim'],answer:0,why:'Three pushes and one pullback while slowly rotating the bowl is the lesson’s suggested learning motion.'},
-  {title:'Coat every noodle',prompt:'Click the bowl to complete the fold and coat the noodles.',station:'bowl',tip:'Fold back and forth until every noodle is coated.',effect:'mixed'},
-  {title:'Check the order screen',prompt:'Click the screen again for the selected meat.',station:'ticket',tip:'The demonstration checks the screen before adding meat.'},
-  {title:'Add brisket',prompt:'Click the brisket tray for a full leveled scoop.',station:'meat',tip:'Meat always gets a full scoop, even with many toppings.',effect:'meat'},
-  {title:'Place the meat',prompt:'Where should the brisket go?',choices:['Spread across the top','One pile in the center'],answer:0,why:'Spread the meat throughout the top rather than plopping it in one pile.'},
-  {title:'Portion five toppings',prompt:'The ticket has more than four toppings. Choose the portion for each topping.',choices:['Half portion each','Full portion each'],answer:0,why:'For more than four toppings, use half portions of each topping. This does not reduce the paid meat portion.',effect:'toppings'},
-  {title:'Cover the bowl',prompt:'How should you place those toppings?',choices:['Edges first, then center','Center only'],answer:0,why:'The lesson starts at the edges, then fills the center for edge-to-edge coverage.'},
-  {title:'Finish with cheese',prompt:'Which cheese belongs on top?',choices:['Cheddar, matching the base','A different cheese'],answer:0,why:'Every bowl gets a top cheese layer corresponding to the customer’s original choice.',effect:'top-cheese'},
-  {title:'Use the shaker',prompt:'When do shaker toppings go on?',choices:['After the cheese layer','Before the cheese layer'],answer:0,why:'The lesson applies shaker toppings after the cheese layer to help with baking.',effect:'shaker'},
-  {title:'Place at the oven',prompt:'How far should the bowl enter the oven?',choices:['No more than halfway','All the way inside'],answer:0,why:'The video says no more than halfway into the oven entrance.'},
-  {title:'Send the bowl',prompt:'Click the oven to place this bowl.',station:'oven',tip:'Place the bowl no more than halfway into the entrance.',effect:'oven'}
-];
-const positions = {ticket:-4.1,noodles:-3.08,cheese:-2.05,well:-1.02,bowl:0,meat:1.15,toppings:2.28,shaker:3.35,oven:4.45};
-const labels = {ticket:'Order screen',noodles:'Noodles',cheese:'Cheddar',well:'Cleaning well',bowl:'Bowl',meat:'Brisket',toppings:'Toppings',shaker:'Shaker',oven:'Oven'};
-const $ = id => document.getElementById(id);
-let mode='ready', step=0, mistakes=0, demoTimer=null, hovered=null, mouseDown=null, yaw=0, pitch=-.17, last=performance.now(), moving=new Set(), transitioning=false;
-const renderer = new THREE.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'low-power'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x263440);scene.fog=new THREE.Fog(0x263440,12,24);
-const camera=new THREE.PerspectiveCamera(66,1,.08,50);camera.position.set(0,1.82,3.65);
-scene.add(new THREE.HemisphereLight(0xcce7ff,0x334054,2.2));
-const light=new THREE.DirectionalLight(0xffdfb3,2.5);light.position.set(-3,8,5);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.camera.left=-8;light.shadow.camera.right=8;light.shadow.camera.top=8;light.shadow.camera.bottom=-8;scene.add(light);
-const mat=(c,metalness=0,roughness=.76)=>new THREE.MeshStandardMaterial({color:c,metalness,roughness});
-const steel=mat(0xa6b2b9,.65,.28),dark=mat(0x23303b,.2,.55),wood=mat(0x8e5b36),cream=mat(0xf4e2bc),noodle=mat(0xe9b960),cheese=mat(0xf5a83c),brisket=mat(0x81432f),green=mat(0x6f9a56),orange=mat(0xe46f3f);
-const clickables=[], stations={}, anchors={};
-function mesh(geo,material,x,y,z,parent=scene){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function box(w,h,d,material,x,y,z,parent){return mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z,parent)}
-function cylinder(rt,rb,h,material,x,y,z,parent){return mesh(new THREE.CylinderGeometry(rt,rb,h,32),material,x,y,z,parent)}
-function register(name,group){stations[name]=group;group.traverse(o=>{if(o.isMesh){o.userData.station=name;clickables.push(o)}});anchors[name]=new THREE.Vector3(positions[name],1.5,-.78)}
-box(20,.12,12,mat(0x3e4950),0,-.1,0);box(11,.16,1.7,steel,.15,.89,-1.05);box(11,.8,.17,dark,.15,.46,-1.88);box(11,.08,.23,wood,.15,1.03,-.15);box(11,2.6,.12,mat(0x334454),.15,2.2,-2.1);for(let i=-5;i<=5;i+=2){box(.06,2.4,.08,steel,i,2.1,-2.01)}
-// Each station is made from original primitives, with no model-viewer assets.
-for(const [name,x] of Object.entries(positions)){
- const g=new THREE.Group();g.position.set(x,0,0);scene.add(g);
- box(.88,.04,.66,mat(0x17232e),0,.99,-1.03,g);
- if(name==='ticket'){
-  box(.72,.55,.06,dark,0,1.39,-1.15,g);box(.63,.44,.01,mat(0x94cad2),0,1.39,-1.11,g);
-  for(let i=0;i<4;i++)box(.43,.025,.012,mat(i===0?0xffe8a6:0x42667b),0,1.5-i*.085,-1.09,g);
-  box(.06,.29,.1,steel,0,1.09,-1.2,g);
- }else if(name==='noodles'||name==='meat'||name==='toppings'){
-  box(.73,.15,.54,steel,0,1.12,-1.02,g);box(.63,.04,.44,name==='noodles'?noodle:name==='meat'?brisket:green,0,1.21,-1.02,g);
-  for(let i=0;i<8;i++){const a=i*2.4;mesh(new THREE.SphereGeometry(.035,8,6),name==='noodles'?cream:name==='meat'?brisket:i%2?orange:green,Math.sin(a)*.23,1.26,-1.02+Math.cos(a)*.15,g)}
-  box(.35,.025,.08,steel,.12,1.31,-.71,g);
- }else if(name==='cheese'){
-  cylinder(.29,.29,.23,steel,0,1.12,-1.05,g);cylinder(.25,.25,.012,cheese,0,1.25,-1.05,g);box(.35,.035,.07,steel,.27,1.37,-1.0,g);
- }else if(name==='well'){
-  box(.6,.13,.47,steel,0,1.11,-1.03,g);box(.48,.02,.35,mat(0x435960),0,1.19,-1.03,g);box(.07,.45,.05,mat(0x624639),.06,1.42,-1.04,g);box(.22,.07,.05,steel,.06,1.22,-1.04,g);
- }else if(name==='bowl'){
-  const bowl=cylinder(.32,.22,.20,cream,0,1.12,-1.03,g);bowl.material=mat(0xf7e4bd);cylinder(.26,.26,.012,mat(0x775737),0,1.225,-1.03,g);
- }else if(name==='shaker'){
-  cylinder(.11,.12,.4,mat(0xc5d2d1),0,1.27,-1.02,g);cylinder(.12,.12,.05,steel,0,1.5,-1.02,g);
- }else if(name==='oven'){
-  box(.95,.64,.92,dark,0,1.2,-1.25,g);box(.78,.23,.04,mat(0x13191d),0,1.14,-.77,g);box(.7,.055,.38,steel,0,1.03,-.74,g);box(.73,.08,.05,orange,0,1.48,-.77,g);
- }
- register(name,g);
+const corrective={flatN:'Start with a heaping scoop, then level it.',skipN:'Give the scoop a little shake until flat.',otherCheese:'The ticket calls for cheddar.',skipC:'Let the ladle drip and shake a little until flat.',shortC:'Tip the ladle back to get every bit.',halfMeat:'The paid meat stays a full scoop.',pileMeat:'Spread meat across the top.',fullTop:'With more than four toppings, use half portions.',center:'Start at the edges, then fill the center.',topOther:'Match the cheese chosen for the base.',deepOven:'No more than halfway into the oven entrance.'};
+let phase='ready',orderIndex=0,step=0,score=0,errors=0,remaining=180,selected=null,fold={push:0,pull:0,rotated:false},last=performance.now(),moving=new Set(),pointer=null,yaw=0,pitch=-.13,renderReady=false,renderer,camera,scene,bowlFood,bowlBase,modelLoaded=false;
+const initial=[9.55,1.65,-7.35];
+function feedback(message,type=''){const e=$('feedback');e.textContent=message;e.className=type}
+function updateScore(){ $('score').textContent=String(score) }
+function clockText(s){return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`}
+function hud(){const tutorial=orderIndex===0;$('phase').textContent=phase==='result'?'SHIFT COMPLETE':tutorial?'TUTORIAL':'PRACTICE';$('round-label').textContent=tutorial?'LEARN THE LINE':'SERVICE RUSH';$('clock').textContent=tutorial?'PRACTICE NEXT':clockText(remaining);$('guest-type').textContent=tutorial?'FIRST GUEST / LEARN THE FLOW':'NEXT GUEST / YOUR TURN';$('guest-line').textContent=orders[orderIndex].line;$('queue-count').textContent=`${orderIndex+1} / 2`;$('ticket-number').textContent=String(orderIndex+1).padStart(2,'0');$('ticket-main').textContent='Cheddar + brisket';$('ticket-toppings').textContent='5 toppings · shaker finish';$('progress-fill').style.width=`${step/flow.length*100}%`;
+ const s=flow[step];$('objective-kicker').textContent=tutorial?'NEXT MOVE':'YOUR SHIFT';$('objective-title').textContent=tutorial?s.title:'Build the ticket';$('objective-sub').textContent=tutorial?s.hint:'Choose a station. Read the order, then make the bowl.';
+ for(const b of document.querySelectorAll('[data-station]'))b.classList.toggle('active',b.dataset.station===selected);
+ for(const b of document.querySelectorAll('.hotspot'))b.classList.toggle('active',tutorial&&b.dataset.station===s.at);
+ actions();}
+function actions(){const root=$('station-actions');root.replaceChildren();if(phase!=='playing')return;if(!selected){const msg=document.createElement('span');msg.className='action-placeholder';msg.textContent='Choose a station to work.';root.append(msg);return}
+ let s=flow[step];let options;
+ if(selected===s.at)options=s.actions;
+ else options=[['Use '+sites[selected].label,'wrongStation',false]];
+ for(const [label,id] of options){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.action=id;b.onclick=()=>act(id);root.append(b)}
 }
-const bowlVisual=new THREE.Group();bowlVisual.position.set(0,1.23,-1.03);scene.add(bowlVisual);
-function addFood(type){let material=type==='noodles'?noodle:type==='cheese'||type==='top-cheese'?cheese:type==='meat'?brisket:type==='toppings'?green:orange;let n=type==='noodles'?15:type==='toppings'?12:8;let y={noodles:.025,cheese:.055,mixed:.065,meat:.085,toppings:.11,'top-cheese':.14,shaker:.17}[type]||.06;if(type==='mixed')return;
- for(let i=0;i<n;i++){const a=i*2.399,r=Math.sqrt((i+.5)/n)*.24;const m=mesh(new THREE.SphereGeometry(type==='noodles'?.056:.038,8,6),material,Math.cos(a)*r,y,Math.sin(a)*r,bowlVisual);m.scale.set(type==='noodles'?1.7:1,.46,1)} }
-function updateBowl(type){if(type==='oven'){bowlVisual.position.set(4.45,1.12,-.75);return}addFood(type)}
-function resetBowl(){while(bowlVisual.children.length){const o=bowlVisual.children[0];bowlVisual.remove(o);o.geometry.dispose()}bowlVisual.position.set(0,1.23,-1.03)}
-const raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2(),project=new THREE.Vector3();
-function stationFromPointer(e){const rect=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(mouse,camera);return raycaster.intersectObjects(clickables,false)[0]?.object.userData.station}
-function lookAtStation(name){const x=positions[name];if(window.matchMedia('(max-width:580px)').matches){camera.position.x=x;camera.position.z=2.45}const dx=x-camera.position.x,dz=-1.05-camera.position.z,dy=1.15-camera.position.y;yaw=Math.atan2(-dx,-dz);pitch=Math.atan2(dy,Math.hypot(dx,dz));pitch=THREE.MathUtils.clamp(pitch,-.65,.35)}
+function fail(message){errors++;score=Math.max(0,score-12);updateScore();feedback(message,'bad')}
+function act(id){if(phase!=='playing')return;const s=flow[step];if(selected!==s.at){fail(`This is ${sites[selected].label}. Try another station.`);return}
+ if(s.at==='bowl'&&step===8){if(id==='push'){if(fold.push>=3){fail('Three pushes are enough. Now pull back and rotate.');return}fold.push++;feedback(`${fold.push} of 3 pushes`,'good')}
+ else if(id==='pull'){if(fold.push!==3||fold.pull){fail('Push three times before the pullback.');return}fold.pull=1;feedback('One pullback. Rotate the bowl.','good')}
+ else if(id==='rotate'){if(fold.push!==3||!fold.pull){fail('Push three times, then pull back before rotating.');return}fold.rotated=true;feedback('Every noodle is coated.','good')}
+ if(fold.push===3&&fold.pull&&fold.rotated){advance('Fold complete. Every noodle is coated.')}return}
+ const option=s.actions.find(x=>x[1]===id);if(!option||!option[2]){fail(corrective[id]||'Check the ticket and try again.');return}
+ const notes={read:'Order up! Cheddar, brisket, five toppings.',scoopN:'Heaping scoop ready.',levelN:'Level scoop. Nice.',pourN:'Noodles in.',cheddar:'Cheddar selected.',levelC:'Ladle is level.',pourC:'Every bit of cheddar is in.',spatula:'Clean spatula ready.',fullMeat:'Full portion, level scoop.',spreadMeat:'Brisket spread across the top.',halfTop:'Half portions for five toppings.',edges:'Covered edge to edge.',topCheddar:'Cheddar matches the base.',shaker:'Shaker goes on after cheese.',halfOven:'Halfway into the entrance. Order in the oven!'};
+ advance(notes[id]||'Good move.');}
+function advance(message){score+=10;updateScore();feedback(message,'good');visual(step);step++;if(step>=flow.length){if(orderIndex===0){orderIndex=1;step=0;remaining=180;fold={push:0,pull:0,rotated:false};resetFood();selected=null;feedback('Tutorial complete. New ticket! Run this order on your own.','good');$('guest-line').textContent='Another Mac Bowl for the rush!';camera.position.set(...initial);lookAt(sites.screen.p);hud()}else finish(false);return}hud()}
+function start(){phase='playing';orderIndex=0;step=0;score=0;errors=0;remaining=180;selected=null;fold={push:0,pull:0,rotated:false};last=performance.now();resetFood();updateScore();$('welcome').hidden=true;$('result').hidden=true;$('game').hidden=false;camera.position.set(...initial);lookAt(sites.screen.p);feedback('A guest just arrived. Check the order screen.');hud()}
+function finish(timedOut){phase='result';$('game').hidden=true;$('result').hidden=false;$('phase').textContent='SHIFT COMPLETE';$('result-title').textContent=timedOut?'The shift clock ran out.':'Shift complete!';$('result-summary').textContent=timedOut?'Try again and move through the line with the ticket in mind.':errors?`You completed both bowls with ${errors} correction${errors===1?'':'s'}. Replay for a cleaner shift.`:'Two bowls, every move on target. Nice work.';$('result-bowls').textContent=timedOut?'1 / 2':'2 / 2';$('result-errors').textContent=String(errors);$('result-time').textContent=clockText(remaining)}
+function station(name,teleport=false){if(phase!=='playing')return;if(teleport&&camera){camera.position.set(...sites[name].stand);lookAt(sites[name].p)}selected=name;hud();if(name===flow[step].at)feedback(orderIndex===0?flow[step].hint:'Choose your move.','');else feedback(`${sites[name].label}. Check the ticket and choose a move.`,'')}
+function lookAt(p){const d=new THREE.Vector3(...p).sub(camera.position);yaw=Math.atan2(-d.x,-d.z);pitch=THREE.MathUtils.clamp(Math.atan2(d.y,Math.hypot(d.x,d.z)),-.65,.5);syncCamera()}
 function syncCamera(){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch}
-function setFeedback(message,kind=''){const el=$('feedback');el.textContent=message;el.className=kind}
-function renderStep(){transitioning=false;const s=steps[step];$('progress').textContent=`${step+1} / ${steps.length}`;$('step-count').textContent=mode==='demo'?`Demonstration · ${step+1} of ${steps.length}`:`Practice · ${step+1} of ${steps.length}`;$('step-title').textContent=s.title;$('step-prompt').textContent=s.prompt;const c=$('choices');c.replaceChildren();if(s.choices&&mode==='practice')s.choices.forEach((choice,i)=>{const b=document.createElement('button');b.textContent=choice;b.addEventListener('click',()=>choose(i,b));c.append(b)});if(s.station)lookAtStation(s.station);setFeedback(mode==='demo'?(s.why||s.tip||'Watch the highlighted station.'):s.station?'Find and click the highlighted 3D station.':'Choose the action you would take.');$('mode-pill').textContent=mode==='demo'?'Guided demonstration':'Your turn'}
-function advance(){const current=steps[step];if(current.effect)updateBowl(current.effect);step++;if(step>=steps.length){finish();return}renderStep()}
-function choose(i,button){if(mode!=='practice'||transitioning)return;const s=steps[step];if(i===s.answer){transitioning=true;for(const b of $('choices').querySelectorAll('button'))b.disabled=true;button.classList.add('correct');setFeedback(s.why,'good');setTimeout(()=>{if(mode==='practice')advance()},1100)}else{button.classList.add('wrong');mistakes++;setFeedback(s.why,'bad');setTimeout(()=>button.classList.remove('wrong'),900)}}
-function interact(name){if(mode!=='practice'||transitioning)return;const s=steps[step];if(!s.station){setFeedback('Make the choice in the lesson panel.','bad');return}if(name!==s.station){mistakes++;setFeedback(`That is ${labels[name]}. Find ${labels[s.station]} for this step.`,'bad');return}transitioning=true;setFeedback(s.tip||'Good.','good');setTimeout(()=>{if(mode==='practice')advance()},650)}
-function start(which){clearInterval(demoTimer);mode=which;step=0;mistakes=0;resetBowl();$('intro').hidden=true;$('result').hidden=true;$('play').hidden=false;renderStep();if(which==='demo'){let captured=0;demoTimer=setInterval(()=>{if(mode!=='demo')return;const s=steps[step];if(s.effect)updateBowl(s.effect);step++;if(step>=steps.length){clearInterval(demoTimer);mode='ready';$('mode-pill').textContent='Demo complete';$('play').hidden=true;$('intro').hidden=false;$('intro').querySelector('h2').textContent='Now it’s your turn.';$('intro').querySelector('p').textContent='Build the training ticket and get feedback on each decision.';resetBowl();return}renderStep();captured++},1450)}}
-function finish(){mode='complete';$('play').hidden=true;$('result').hidden=false;$('mode-pill').textContent='Bowl complete';const score=Math.max(0,Math.round((steps.length-mistakes)/steps.length*100));$('result-summary').textContent=`${score}% first-try accuracy across ${steps.length} actions.`;$('result-details').textContent=mistakes?`${mistakes} correction${mistakes===1?'':'s'} made. Review the lesson for the exact technique, then try again.`:'Every choice matched the lesson. Repeat the practice to reinforce the sequence.'}
-$('demo-btn').onclick=()=>start('demo');$('practice-btn').onclick=()=>start('practice');$('replay-btn').onclick=()=>start('practice');$('restart-btn').onclick=()=>start('practice');$('hint-btn').onclick=()=>{if(mode==='practice'){const s=steps[step];setFeedback(s.tip||s.why||'Follow the order screen.','good');if(s.station)lookAtStation(s.station)}};
-const list=$('chapter-list');chapters.forEach(([name,description],i)=>{const li=document.createElement('li');if(i===3)li.className='playable';const strong=document.createElement('strong');strong.textContent=`${String(i+1).padStart(2,'0')}  ${name}`;const sub=document.createElement('span');sub.textContent=i===3?'Making a Mac Bowl playable · Making A Grilled Cheese planned':`${description} · planned`;li.append(strong,sub);list.append(li)});
-$('chapters-toggle').onclick=()=>{const hidden=$('chapters').hidden;$('chapters').hidden=!hidden;$('chapters-toggle').setAttribute('aria-expanded',String(hidden));if(hidden)$('chapters').scrollIntoView({behavior:'smooth',block:'start'})};
-renderer.domElement.addEventListener('pointerdown',e=>{mouseDown={x:e.clientX,y:e.clientY,time:performance.now(),name:stationFromPointer(e)};renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener('pointermove',e=>{if(mouseDown&&e.buttons){const dx=e.movementX||0,dy=e.movementY||0;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.004,-.7,.35)}else hovered=stationFromPointer(e);renderer.domElement.style.cursor=hovered?'pointer':'grab'});
-renderer.domElement.addEventListener('pointerup',e=>{if(mouseDown&&Math.hypot(e.clientX-mouseDown.x,e.clientY-mouseDown.y)<7){const name=stationFromPointer(e)||mouseDown.name;if(name)interact(name)}mouseDown=null});
-window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();moving.add(e.key.toLowerCase());if(e.key.toLowerCase()==='f'&&mode==='practice'&&steps[step].station)lookAtStation(steps[step].station);if(e.key.toLowerCase()==='e'&&mode==='practice'&&steps[step].station)interact(steps[step].station)});window.addEventListener('keyup',e=>moving.delete(e.key.toLowerCase()));
-for(const b of document.querySelectorAll('#move-pad button')){b.addEventListener('pointerdown',e=>{e.preventDefault();moving.add(b.dataset.move);b.setPointerCapture(e.pointerId)});b.addEventListener('pointerup',()=>moving.delete(b.dataset.move));b.addEventListener('pointercancel',()=>moving.delete(b.dataset.move))}
-const labelNodes={};for(const name of Object.keys(labels)){const div=document.createElement('div');div.className='world-label';div.textContent=labels[name];$('labels').append(div);labelNodes[name]=div}
-function resize(){const r=renderer.domElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(renderer.domElement);resize();lookAtStation('bowl');
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let v=new THREE.Vector3();if(moving.has('w')||moving.has('arrowup')||moving.has('forward'))v.add(forward);if(moving.has('s')||moving.has('arrowdown')||moving.has('backward'))v.sub(forward);if(moving.has('d')||moving.has('arrowright')||moving.has('right'))v.add(right);if(moving.has('a')||moving.has('arrowleft')||moving.has('left'))v.sub(right);if(v.lengthSq()){v.normalize().multiplyScalar(dt*2.6);camera.position.add(v);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-5.2,5.2);camera.position.z=THREE.MathUtils.clamp(camera.position.z,1.2,5.4)}syncCamera();renderer.render(scene,camera);const target=mode==='practice'||mode==='demo'?steps[step]?.station:null;for(const [name,node] of Object.entries(labelNodes)){project.copy(anchors[name]).project(camera);const visible=project.z<1&&project.z>0&&Math.abs(project.x)<1.1&&Math.abs(project.y)<1.1&&(!window.matchMedia('(max-width:580px)').matches||name===target);node.hidden=!visible;node.classList.toggle('active',name===target);if(visible){node.style.left=`${(project.x+1)*50}%`;node.style.top=`${(1-project.y)*50}%`}}}
-requestAnimationFrame(animate);
+function nearest(){let best=null,d=2.25;for(const [name,s] of Object.entries(sites)){const q=camera.position.distanceTo(new THREE.Vector3(...s.p));if(q<d){d=q;best=name}}return best}
+function addShape(geo,mat,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
+function setupScene(){try{renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;scene=new THREE.Scene();scene.background=new THREE.Color('#304b46');camera=new THREE.PerspectiveCamera(65,1,.08,80);camera.position.set(...initial);scene.add(new THREE.HemisphereLight(0xffffff,0x52645e,1.65));const key=new THREE.DirectionalLight(0xfff0d7,2.0);key.position.set(5,10,2);scene.add(key);const fill=new THREE.DirectionalLight(0xb7d5cc,.8);fill.position.set(-2,5,-8);scene.add(fill);bowlFood=new THREE.Group();bowlFood.position.set(9.7,1.16,-8.34);scene.add(bowlFood);const cream=new THREE.MeshStandardMaterial({color:0xf9e6c1,roughness:.64,side:THREE.DoubleSide});bowlBase=addShape(new THREE.CylinderGeometry(.27,.19,.15,24,1,true),cream,0,0,0,bowlFood);addShape(new THREE.TorusGeometry(.27,.018,8,28),cream,0,.075,0,bowlFood).rotation.x=Math.PI/2;
+ const r=new ResizeObserver(resize);r.observe($('world'));resize();lookAt(sites.noodles.p);renderReady=true;requestAnimationFrame(tick);loadModel();}catch(err){$('load-detail').textContent='3D is unavailable. Use the station buttons below.';$('loading').classList.add('fallback');$('loading').style.pointerEvents='none';$('loading').style.opacity='.65';camera=new THREE.PerspectiveCamera();camera.position.set(...initial)}}
+function loadModel(){new GLTFLoader().load('./ronis-design.glb',g=>{let removed=0;const toRemove=[];for(const root of g.scene.children){const box=new THREE.Box3().setFromObject(root);if(box.isEmpty())continue;const mid=box.getCenter(new THREE.Vector3());if(mid.z>3){toRemove.push(root);removed++}}for(const item of toRemove)g.scene.remove(item);scene.add(g.scene);modelLoaded=true;$('loading').hidden=true;console.info(`Roni furnished design loaded; ${removed} reference-side roots excluded`);},x=>{$('load-detail').textContent=`Loading restaurant ${Math.min(99,Math.floor(x.loaded/(x.total||15323788)*100))}%`;},e=>{$('load-detail').textContent='Restaurant model unavailable. Station controls still work.';$('loading').classList.add('fallback');$('loading').style.pointerEvents='none';$('loading').style.opacity='.65';console.warn('Model load failed',e)});}
+function resetFood(){if(!bowlFood)return;bowlFood.position.set(9.7,1.16,-8.34);for(const o of [...bowlFood.children])if(o!==bowlBase&&o.geometry?.type!=='TorusGeometry'){bowlFood.remove(o);o.geometry.dispose()}}
+function food(color,n,y,spread=.23){const m=new THREE.MeshStandardMaterial({color,roughness:.82});for(let i=0;i<n;i++){const a=i*2.399,r=Math.sqrt((i+.5)/n)*spread;const x=Math.cos(a)*r,z=Math.sin(a)*r;const o=addShape(new THREE.SphereGeometry(.035,7,5),m,x,y,z,bowlFood);o.scale.set(i%2?1.45:1,.45,1)}}
+function visual(i){if(!bowlFood)return;if(i===3)food(0xe9bd72,22,.085);if(i===6)food(0xf2a63f,18,.11);if(i===8)food(0xeab15d,6,.13);if(i===10)food(0x8e4d32,10,.15);if(i===12){food(0x7aaf56,9,.18);food(0xe4734a,8,.18)}if(i===13)food(0xf0bb55,13,.21);if(i===14)food(0x9e894d,10,.23);if(i===15)bowlFood.position.set(14.7,1.2,-6.72);else bowlFood.position.set(9.7,1.16,-8.34)}
+function resize(){if(!renderer)return;const r=$('world').getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.05);last=now;if(phase==='playing'&&orderIndex===1){remaining=Math.max(0,remaining-dt);$('clock').textContent=clockText(remaining);if(remaining<=0)finish(true)}const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const v=new THREE.Vector3();if(moving.has('w')||moving.has('arrowup')||moving.has('forward'))v.add(forward);if(moving.has('s')||moving.has('arrowdown')||moving.has('backward'))v.sub(forward);if(moving.has('a')||moving.has('arrowleft')||moving.has('left'))v.sub(right);if(moving.has('d')||moving.has('arrowright')||moving.has('right'))v.add(right);if(v.lengthSq()){v.normalize().multiplyScalar(dt*2.8);camera.position.add(v);camera.position.x=THREE.MathUtils.clamp(camera.position.x,6,16.2);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-8.65,-5.8)}syncCamera();renderer.render(scene,camera);for(const [name,s] of Object.entries(sites)){const b=document.querySelector(`.hotspot[data-station="${name}"]`);const p=new THREE.Vector3(...s.p).project(camera);const on=p.z>0&&p.z<1&&Math.abs(p.x)<.92&&Math.abs(p.y)<.84;b.hidden=!on;if(on){b.style.left=`${(p.x+1)*50}%`;b.style.top=`${(1-p.y)*50}%`}}}
+for(const [name,s] of Object.entries(sites)){const b=document.createElement('button');b.type='button';b.className='hotspot';b.textContent=s.label;b.dataset.station=name;b.onclick=()=>station(name,true);$('hotspots').append(b)}
+for(const b of document.querySelectorAll('.station-rail button'))b.onclick=()=>station(b.dataset.station,true);
+$('start').onclick=start;$('replay').onclick=start;$('restart').onclick=start;$('hint').onclick=()=>{if(phase!=='playing')return;const s=flow[step];feedback(`Try ${sites[s.at].label}. ${s.hint}`,'good')};$('map-button').onclick=()=>{const e=$('course-map');e.hidden=!e.hidden;$('map-button').setAttribute('aria-expanded',String(!e.hidden));if(!e.hidden)e.scrollIntoView({block:'start',behavior:'smooth'})};
+$('world').addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY};$('world').setPointerCapture(e.pointerId)});$('world').addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.004,-.7,.55);pointer={x:e.clientX,y:e.clientY}});$('world').addEventListener('pointerup',()=>pointer=null);
+window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)&&!['BUTTON','INPUT'].includes(document.activeElement?.tagName))e.preventDefault();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))moving.add(key);if(key==='e'&&phase==='playing'){const n=nearest();if(n)station(n)}});window.addEventListener('keyup',e=>moving.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>moving.clear());for(const b of document.querySelectorAll('#move-pad button')){b.onpointerdown=e=>{e.preventDefault();moving.add(b.dataset.move);b.setPointerCapture(e.pointerId)};b.onpointerup=()=>moving.delete(b.dataset.move);b.onpointercancel=()=>moving.delete(b.dataset.move)}
+setupScene();
